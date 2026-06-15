@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrackApp</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #1a56db;
+      --primary-dark: #1341a8;
+      --secondary: #10b981;
+      --danger: #ef4444;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── NAV ── */
+    nav {
+      background: var(--primary);
+      color: white;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    nav .logo { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.5px; }
+    nav .user-info { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; }
+    nav .role-badge {
+      background: rgba(255,255,255,0.2);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    nav button {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    nav button:hover { background: rgba(255,255,255,0.25); }
+
+    /* ── SIDEBAR + LAYOUT ── */
+    .app-layout { display: flex; min-height: calc(100vh - 60px); }
+
+    .sidebar {
+      width: 220px;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 20px 12px;
+      flex-shrink: 0;
+    }
+    .sidebar a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sidebar a:hover { background: var(--bg); color: var(--text); }
+    .sidebar a.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
+    .sidebar .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 16px 12px 6px;
+    }
+
+    .main { flex: 1; padding: 28px; overflow-y: auto; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+    .card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-card .value { font-size: 2rem; font-weight: 700; color: var(--primary); }
+    .stat-card .label { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── FORMS ── */
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: white;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus { border-color: var(--primary); }
+    .form-group textarea { resize: vertical; min-height: 80px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: var(--secondary); color: white; }
+    .btn-secondary:hover { background: #0da271; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+
+    /* ── TABLES ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+    }
+    td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    /* ── TAGS ── */
+    .tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .tag-blue { background: #dbeafe; color: #1d4ed8; }
+    .tag-green { background: #d1fae5; color: #065f46; }
+    .tag-orange { background: #ffedd5; color: #9a3412; }
+    .tag-red { background: #fee2e2; color: #991b1b; }
+
+    /* ── LOGIN PAGE ── */
+    #login-page {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a56db 0%, #0f3490 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-container {
+      width: 100%;
+      max-width: 900px;
+    }
+    .login-hero {
+      text-align: center;
+      color: white;
+      margin-bottom: 40px;
+    }
+    .login-hero h1 { font-size: 2.5rem; font-weight: 800; margin-bottom: 8px; }
+    .login-hero p { font-size: 1.1rem; opacity: 0.85; }
+    .login-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 640px) { .login-cards { grid-template-columns: 1fr; } }
+    .login-card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .login-card h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .login-card .subtitle { font-size: 0.85rem; color: var(--muted); margin-bottom: 24px; }
+    .login-card .tab-btns {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    /* ── ALERTS ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+    .alert-error { background: #fee2e2; color: #991b1b; }
+    .alert-success { background: #d1fae5; color: #065f46; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.95rem; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .modal-header h2 { font-size: 1.2rem; font-weight: 700; }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.4rem;
+      cursor: pointer;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    /* ── CHART ── */
+    .chart-wrap { position: relative; height: 250px; }
+
+    /* ── UTILS ── */
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-8 { gap: 8px; }
+    .gap-12 { gap: 12px; }
+    .mt-4 { margin-top: 4px; }
+    .mt-8 { margin-top: 8px; }
+    .mt-16 { margin-top: 16px; }
+    .hidden { display: none !important; }
+    .text-muted { color: var(--muted); font-size: 0.85rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN PAGE ══════════════ -->
+<div id="login-page">
+  <div class="login-container">
+    <div class="login-hero">
+      <h1>🏃 TrackApp</h1>
+      <p>Trainings & Wettkämpfe verwalten</p>
+    </div>
+    <div class="login-cards">
+
+      <!-- COACH LOGIN -->
+      <div class="login-card">
+        <h2>🎯 Coach</h2>
+        <p class="subtitle">Wettkämpfe & Athleten verwalten</p>
+        <div class="tab-btns">
+          <button class="tab-btn active" onclick="switchTab('coach', 'login')">Login</button>
+          <button class="tab-btn" onclick="switchTab('coach', 'register')">Registrieren</button>
+        </div>
+        <div id="coach-login-form">
+          <div id="coach-error" class="alert alert-error hidden"></div>
+          <div class="form-group">
+            <label>E-Mail</label>
+            <input type="email" id="coach-email" placeholder="coach@beispiel.ch" />
+          </div>
+          <div class="form-group">
+            <label>Passwort</label>
+            <input type="password" id="coach-password" placeholder="••••••••" />
+          </div>
+          <button class="btn btn-primary" style="width:100%" onclick="login('coach')">Als Coach einloggen</button>
+        </div>
+        <div id="coach-register-form" class="hidden">
+          <div id="coach-reg-error" class="alert alert-error hidden"></div>
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="coach-reg-name" placeholder="Max Mustermann" />
+          </div>
+          <div class="form-group">
+            <label>E-Mail</label>
+            <input type="email" id="coach-reg-email" placeholder="coach@beispiel.ch" />
+          </div>
+          <div class="form-group">
+            <label>Passwort</label>
+            <input type="password" id="coach-reg-password" placeholder="Mindestens 6 Zeichen" />
+          </div>
+          <button class="btn btn-primary" style="width:100%" onclick="register('coach')">Coach-Konto erstellen</button>
+        </div>
+      </div>
+
+      <!-- ATHLET LOGIN -->
+      <div class="login-card">
+        <h2>🏅 Athlet:in</h2>
+        <p class="subtitle">Trainings tracken & anmelden</p>
+        <div class="tab-btns">
+          <button class="tab-btn active" onclick="switchTab('athlete', 'login')">Login</button>
+          <button class="tab-btn" onclick="switchTab('athlete', 'register')">Registrieren</button>
+        </div>
+        <div id="athlete-login-form">
+          <div id="athlete-error" class="alert alert-error hidden"></div>
+          <div class="form-group">
+            <label>E-Mail</label>
+            <input type="email" id="athlete-email" placeholder="athlet@beispiel.ch" />
+          </div>
+          <div class="form-group">
+            <label>Passwort</label>
+            <input type="password" id="athlete-password" placeholder="••••••••" />
+          </div>
+          <button class="btn btn-secondary" style="width:100%" onclick="login('athlete')">Als Athlet:in einloggen</button>
+        </div>
+        <div id="athlete-register-form" class="hidden">
+          <div id="athlete-reg-error" class="alert alert-error hidden"></div>
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="athlete-reg-name" placeholder="Anna Muster" />
+          </div>
+          <div class="form-group">
+            <label>Kategorie</label>
+            <select id="athlete-reg-category">
+              <option value="">-- Wählen --</option>
+              <option>U12</option><option>U14</option><option>U16</option>
+              <option>U18</option><option>U20</option><option>U23</option>
+              <option>Aktive</option><option>Masters</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>E-Mail</label>
+            <input type="email" id="athlete-reg-email" placeholder="athlet@beispiel.ch" />
+          </div>
+          <div class="form-group">
+            <label>Passwort</label>
+            <input type="password" id="athlete-reg-password" placeholder="Mindestens 6 Zeichen" />
+          </div>
+          <button class="btn btn-secondary" style="width:100%" onclick="register('athlete')">Athlet:innen-Konto erstellen</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ APP ══════════════ -->
+<div id="app" class="hidden">
+  <nav>
+    <div class="logo">🏃 TrackApp</div>
+    <div class="user-info">
+      <span id="nav-name"></span>
+      <span id="nav-role" class="role-badge"></span>
+      <button onclick="logout()">Abmelden</button>
+    </div>
+  </nav>
+  <div class="app-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar" id="sidebar">
+      <!-- dynamisch befüllt -->
+    </div>
+    <!-- MAIN CONTENT -->
+    <div class="main" id="main-content">
+
+      <!-- DASHBOARD -->
+      <div id="page-dashboard" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Dashboard</h1>
+        <div class="stats-grid" id="dashboard-stats"></div>
+        <div class="card">
+          <h2>Letzte Aktivitäten</h2>
+          <div id="dashboard-recent"></div>
+        </div>
+      </div>
+
+      <!-- TRAINING -->
+      <div id="page-training" class="page">
+        <div class="flex items-center justify-between" style="margin-bottom:20px">
+          <h1 style="font-size:1.5rem;font-weight:800">Training</h1>
+          <button class="btn btn-primary" onclick="openModal('training')">+ Training erfassen</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Datum</th><th>Art</th><th>Dauer</th><th>Intensität</th><th>Notizen</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="training-list"></tbody>
+            </table>
+          </div>
+          <div id="training-empty" class="empty-state hidden">
+            <div class="icon">🏋️</div>
+            <p>Noch keine Trainings erfasst.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- WETTKÄMPFE (Athlet) -->
+      <div id="page-competitions-athlete" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Wettkämpfe</h1>
+        <div id="competitions-athlete-list"></div>
+      </div>
+
+      <!-- MEINE ANMELDUNGEN -->
+      <div id="page-my-registrations" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Meine Anmeldungen</h1>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Wettkampf</th><th>Datum</th><th>Ort</th><th>Disziplin</th><th></th></tr>
+              </thead>
+              <tbody id="my-registrations-list"></tbody>
+            </table>
+          </div>
+          <div id="registrations-empty" class="empty-state hidden">
+            <div class="icon">📋</div>
+            <p>Noch keine Anmeldungen.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATISTIKEN (Athlet) -->
+      <div id="page-stats-athlete" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Statistiken</h1>
+        <div class="card">
+          <h2>Trainingsminuten pro Woche</h2>
+          <div class="chart-wrap"><canvas id="chart-weekly"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Training nach Art</h2>
+          <div class="chart-wrap"><canvas id="chart-types"></canvas></div>
+        </div>
+      </div>
+
+      <!-- WETTKÄMPFE VERWALTEN (Coach) -->
+      <div id="page-manage-competitions" class="page">
+        <div class="flex items-center justify-between" style="margin-bottom:20px">
+          <h1 style="font-size:1.5rem;font-weight:800">Wettkämpfe verwalten</h1>
+          <button class="btn btn-primary" onclick="openModal('competition')">+ Wettkampf erstellen</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Datum</th><th>Ort</th><th>Anmeldungen</th><th></th></tr>
+              </thead>
+              <tbody id="manage-competitions-list"></tbody>
+            </table>
+          </div>
+          <div id="manage-competitions-empty" class="empty-state hidden">
+            <div class="icon">🏆</div>
+            <p>Noch keine Wettkämpfe erstellt.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ATHLETEN (Coach) -->
+      <div id="page-athletes" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Athleten</h1>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Kategorie</th><th>Trainings</th><th>E-Mail</th></tr>
+              </thead>
+              <tbody id="athletes-list"></tbody>
+            </table>
+          </div>
+          <div id="athletes-empty" class="empty-state hidden">
+            <div class="icon">👥</div>
+            <p>Noch keine Athleten registriert.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATISTIKEN (Coach) -->
+      <div id="page-stats-coach" class="page">
+        <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:20px">Team Statistiken</h1>
+        <div class="card">
+          <h2>Trainings pro Kategorie</h2>
+          <div class="chart-wrap"><canvas id="chart-coach-categories"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Trainingsvolumen Team (letzte 8 Wochen)</h2>
+          <div class="chart-wrap"><canvas id="chart-coach-volume"></canvas></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MODALS ══════════════ -->
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
+
+  <!-- Training Modal -->
+  <div id="modal-training" class="modal hidden">
+    <div class="modal-header">
+      <h2>Training erfassen</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Datum</label>
+      <input type="date" id="t-date" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Art</label>
+        <select id="t-type">
+          <option>Kraft</option><option>Ausdauer</option><option>Technik</option>
+          <option>Schnelligkeit</option><option>Wettkampf</option><option>Erholung</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Intensität</label>
+        <select id="t-intensity">
+          <option>Leicht</option><option>Mittel</option><option>Hart</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Dauer (Minuten)</label>
+      <input type="number" id="t-duration" placeholder="60" min="1" max="600" />
+    </div>
+    <div class="form-group">
+      <label>Notizen</label>
+      <textarea id="t-notes" placeholder="Was hast du trainiert?"></textarea>
+    </div>
+    <div id="t-error" class="alert alert-error hidden"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="saveTraining()">Speichern</button>
+  </div>
+
+  <!-- Wettkampf Modal -->
+  <div id="modal-competition" class="modal hidden">
+    <div class="modal-header">
+      <h2 id="comp-modal-title">Wettkampf erstellen</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" id="c-name" placeholder="Kantonales Turnfest Zürich" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Datum</label>
+        <input type="date" id="c-date" />
+      </div>
+      <div class="form-group">
+        <label>Anmeldeschluss</label>
+        <input type="date" id="c-deadline" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Ort</label>
+      <input type="text" id="c-location" placeholder="Zürich, Hallenstadion" />
+    </div>
+    <div class="form-group">
+      <label>Kategorien (kommagetrennt)</label>
+      <input type="text" id="c-categories" placeholder="U16, U18, U20, Aktive" />
+    </div>
+    <div class="form-group">
+      <label>Beschreibung</label>
+      <textarea id="c-description" placeholder="Weitere Infos zum Wettkampf..."></textarea>
+    </div>
+    <div id="c-error" class="alert alert-error hidden"></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="saveCompetition()">Speichern</button>
+  </div>
+
+  <!-- Anmeldung Modal -->
+  <div id="modal-register" class="modal hidden">
+    <div class="modal-header">
+      <h2>Zum Wettkampf anmelden</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <p id="reg-comp-name" style="font-weight:600;margin-bottom:16px;color:var(--primary)"></p>
+    <div class="form-group">
+      <label>Disziplin</label>
+      <input type="text" id="r-discipline" placeholder="z.B. Mehrkampf, Staffel..." />
+    </div>
+    <div class="form-group">
+      <label>Notizen</label>
+      <textarea id="r-notes" placeholder="Zusätzliche Infos..."></textarea>
+    </div>
+    <div id="r-error" class="alert alert-error hidden"></div>
+    <button class="btn btn-secondary" style="width:100%" onclick="saveRegistration()">Anmelden</button>
+  </div>
+
+  <!-- Anmeldungen anzeigen (Coach) -->
+  <div id="modal-view-registrations" class="modal hidden">
+    <div class="modal-header">
+      <h2 id="view-reg-title">Anmeldungen</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="view-reg-list"></div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  KONFIGURATION — HIER DEINEN KEY EINFÜGEN
+// ══════════════════════════════════════════
+const SUPABASE_URL = 'https://jmmwsozgzvxdlgvilpvf.supabase.co'
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImptbXdzb3pnenZ4ZGxndmlscHZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1MzIxMzYsImV4cCI6MjA5NzEwODEzNn0.DU-i0eUDaXBmmOv2U8bNriAe4PTXmeT8sz1kOkHf8SU'
+// ══════════════════════════════════════════
+
+const { createClient } = supabase
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY)
+
+let currentUser = null
+let currentProfile = null
+let editingCompetitionId = null
+let registeringCompetitionId = null
+let chartWeekly = null
+let chartTypes = null
+let chartCoachCat = null
+let chartCoachVol = null
+
+// ── AUTH ──────────────────────────────────
+function switchTab(role, tab) {
+  document.getElementById(`${role}-login-form`).classList.toggle('hidden', tab !== 'login')
+  document.getElementById(`${role}-register-form`).classList.toggle('hidden', tab !== 'register')
+  document.querySelectorAll(`#login-page .login-card:${role === 'coach' ? 'first-child' : 'last-child'} .tab-btn`).forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'))
+  })
+}
+
+async function login(role) {
+  const email = document.getElementById(`${role}-email`).value.trim()
+  const pass  = document.getElementById(`${role}-password`).value
+  const errEl = document.getElementById(`${role}-error`)
+  errEl.classList.add('hidden')
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass })
+  if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return }
+
+  const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).single()
+  if (!profile || profile.role !== role) {
+    await sb.auth.signOut()
+    errEl.textContent = `Kein ${role === 'coach' ? 'Coach' : 'Athlet:innen'}-Konto gefunden.`
+    errEl.classList.remove('hidden')
+    return
+  }
+  initApp(data.user, profile)
+}
+
+async function register(role) {
+  const errEl = document.getElementById(`${role}-reg-error`)
+  errEl.classList.add('hidden')
+  const name     = document.getElementById(`${role}-reg-name`).value.trim()
+  const email    = document.getElementById(`${role}-reg-email`).value.trim()
+  const pass     = document.getElementById(`${role}-reg-password`).value
+  const category = role === 'athlete' ? document.getElementById('athlete-reg-category').value : null
+
+  if (!name || !email || !pass) {
+    errEl.textContent = 'Bitte alle Felder ausfüllen.'
+    errEl.classList.remove('hidden')
+    return
+  }
+
+  const { data, error } = await sb.auth.signUp({
+    email, password: pass,
+    options: { data: { name, role, category } }
+  })
+  if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return }
+
+  // kurz warten damit Trigger läuft
+  await new Promise(r => setTimeout(r, 1000))
+  const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).single()
+  initApp(data.user, profile || { id: data.user.id, name, role, category })
+}
+
+async function logout() {
+  await sb.auth.signOut()
+  currentUser = null
+  currentProfile = null
+  document.getElementById('login-page').classList.remove('hidden')
+  document.getElementById('app').classList.add('hidden')
+}
+
+// ── INIT APP ──────────────────────────────
+function initApp(user, profile) {
+  currentUser = user
+  currentProfile = profile
+  document.getElementById('login-page').classList.add('hidden')
+  document.getElementById('app').classList.remove('hidden')
+  document.getElementById('nav-name').textContent = profile.name
+  document.getElementById('nav-role').textContent = profile.role === 'coach' ? '🎯 Coach' : '🏅 Athlet:in'
+  buildSidebar()
+  if (profile.role === 'coach') showPage('manage-competitions')
+  else showPage('dashboard')
+}
+
+function buildSidebar() {
+  const isCoach = currentProfile.role === 'coach'
+  const sidebar = document.getElementById('sidebar')
+  if (isCoach) {
+    sidebar.innerHTML = `
+      <div class="section-label">Übersicht</div>
+      <a onclick="showPage('dashboard')">📊 Dashboard</a>
+      <div class="section-label">Verwaltung</div>
+      <a onclick="showPage('manage-competitions')">🏆 Wettkämpfe</a>
+      <a onclick="showPage('athletes')">👥 Athleten</a>
+      <div class="section-label">Auswertung</div>
+      <a onclick="showPage('stats-coach')">📈 Statistiken</a>
+    `
+  } else {
+    sidebar.innerHTML = `
+      <div class="section-label">Übersicht</div>
+      <a onclick="showPage('dashboard')">📊 Dashboard</a>
+      <div class="section-label">Training</div>
+      <a onclick="showPage('training')">🏋️ Training</a>
+      <div class="section-label">Wettkämpfe</div>
+      <a onclick="showPage('competitions-athlete')">🏆 Wettkämpfe</a>
+      <a onclick="showPage('my-registrations')">📋 Meine Anmeldungen</a>
+      <div class="section-label">Auswertung</div>
+      <a onclick="showPage('stats-athlete')">📈 Statistiken</a>
+    `
+  }
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'))
+  const page = document.getElementById(`page-${name}`)
+  if (page) page.classList.add('active')
+  document.querySelectorAll('.sidebar a').forEach(a => {
+    if (a.getAttribute('onclick')?.includes(name)) a.classList.add('active')
+  })
+  // Daten laden
+  if (name === 'dashboard') loadDashboard()
+  else if (name === 'training') loadTrainings()
+  else if (name === 'competitions-athlete') loadCompetitionsAthlete()
+  else if (name === 'my-registrations') loadMyRegistrations()
+  else if (name === 'stats-athlete') loadStatsAthlete()
+  else if (name === 'manage-competitions') loadManageCompetitions()
+  else if (name === 'athletes') loadAthletes()
+  else if (name === 'stats-coach') loadStatsCoach()
+}
+
+// ── DASHBOARD ─────────────────────────────
+async function loadDashboard() {
+  const isCoach = currentProfile.role === 'coach'
+  const statsEl = document.getElementById('dashboard-stats')
+  const recentEl = document.getElementById('dashboard-recent')
+
+  if (isCoach) {
+    const [{ count: compCount }, { count: athleteCount }, { count: trainCount }] = await Promise.all([
+      sb.from('competitions').select('*', { count: 'exact', head: true }),
+      sb.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'athlete'),
+      sb.from('trainings').select('*', { count: 'exact', head: true })
+    ])
+    statsEl.innerHTML = `
+      <div class="stat-card"><div class="value">${compCount || 0}</div><div class="label">Wettkämpfe</div></div>
+      <div class="stat-card"><div class="value">${athleteCount || 0}</div><div class="label">Athleten</div></div>
+      <div class="stat-card"><div class="value">${trainCount || 0}</div><div class="label">Team-Trainings total</div></div>
+    `
+    const { data: recent } = await sb.from('trainings').select('*, profiles(name)').order('date', { ascending: false }).limit(5)
+    recentEl.innerHTML = recent?.length ? `<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Athlet:in</th><th>Art</th><th>Minuten</th></tr></thead><tbody>
+      ${recent.map(t => `<tr><td>${fmt(t.date)}</td><td>${t.profiles?.name || '–'}</td><td>${t.type}</td><td>${t.duration_minutes}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="text-muted">Noch keine Trainings.</p>'
+  } else {
+    const [{ count: trainCount }, { data: trainings }] = await Promise.all([
+      sb.from('trainings').select('*', { count: 'exact', head: true }).eq('athlete_id', currentUser.id),
+      sb.from('trainings').select('duration_minutes').eq('athlete_id', currentUser.id)
+    ])
+    const { count: regCount } = await sb.from('competition_registrations').select('*', { count: 'exact', head: true }).eq('athlete_id', currentUser.id)
+    const totalMin = trainings?.reduce((s, t) => s + (t.duration_minutes || 0), 0) || 0
+    statsEl.innerHTML = `
+      <div class="stat-card"><div class="value">${trainCount || 0}</div><div class="label">Trainings</div></div>
+      <div class="stat-card"><div class="value">${Math.round(totalMin / 60)}</div><div class="label">Stunden trainiert</div></div>
+      <div class="stat-card"><div class="value">${regCount || 0}</div><div class="label">Wettkampf-Anmeldungen</div></div>
+    `
+    const { data: recent } = await sb.from('trainings').select('*').eq('athlete_id', currentUser.id).order('date', { ascending: false }).limit(5)
+    recentEl.innerHTML = recent?.length ? `<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Art</th><th>Minuten</th><th>Intensität</th></tr></thead><tbody>
+      ${recent.map(t => `<tr><td>${fmt(t.date)}</td><td>${t.type}</td><td>${t.duration_minutes}</td><td>${intensityTag(t.intensity)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="text-muted">Noch keine Trainings.</p>'
+  }
+}
+
+// ── TRAININGS ─────────────────────────────
+async function loadTrainings() {
+  const { data } = await sb.from('trainings').select('*').eq('athlete_id', currentUser.id).order('date', { ascending: false })
+  const tbody = document.getElementById('training-list')
+  const empty = document.getElementById('training-empty')
+  if (!data || data.length === 0) {
+    tbody.innerHTML = ''
+    empty.classList.remove('hidden')
+    return
+  }
+  empty.classList.add('hidden')
+  tbody.innerHTML = data.map(t => `
+    <tr>
+      <td>${fmt(t.date)}</td>
+      <td>${t.type}</td>
+      <td>${t.duration_minutes} min</td>
+      <td>${intensityTag(t.intensity)}</td>
+      <td class="text-muted" style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.notes || '–'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteTraining('${t.id}')">Löschen</button></td>
+    </tr>
+  `).join('')
+}
+
+async function saveTraining() {
+  const errEl = document.getElementById('t-error')
+  errEl.classList.add('hidden')
+  const date     = document.getElementById('t-date').value
+  const type     = document.getElementById('t-type').value
+  const duration = parseInt(document.getElementById('t-duration').value)
+  const intensity = document.getElementById('t-intensity').value
+  const notes    = document.getElementById('t-notes').value
+
+  if (!date || !duration) {
+    errEl.textContent = 'Datum und Dauer sind Pflichtfelder.'
+    errEl.classList.remove('hidden')
+    return
+  }
+  const { error } = await sb.from('trainings').insert({ athlete_id: currentUser.id, date, type, duration_minutes: duration, intensity, notes })
+  if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return }
+  closeModal()
+  loadTrainings()
+}
+
+async function deleteTraining(id) {
+  if (!confirm('Training löschen?')) return
+  await sb.from('trainings').delete().eq('id', id)
+  loadTrainings()
+}
+
+// ── WETTKÄMPFE (Athlet) ───────────────────
+async function loadCompetitionsAthlete() {
+  const { data: comps } = await sb.from('competitions').select('*').order('date', { ascending: true })
+  const { data: myRegs } = await sb.from('competition_registrations').select('competition_id').eq('athlete_id', currentUser.id)
+  const myRegIds = new Set(myRegs?.map(r => r.competition_id) || [])
+
+  const el = document.getElementById('competitions-athlete-list')
+  if (!comps || comps.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">🏆</div><p>Noch keine Wettkämpfe geplant.</p></div>'
+    return
+  }
+  el.innerHTML = comps.map(c => {
+    const isReg = myRegIds.has(c.id)
+    const past = new Date(c.date) < new Date()
+    return `
+      <div class="card">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 style="margin-bottom:4px">${c.name}</h2>
+            <p class="text-muted">📅 ${fmt(c.date)} · 📍 ${c.location}</p>
+            ${c.categories ? `<p class="text-muted mt-4">Kategorien: ${c.categories.join(', ')}</p>` : ''}
+            ${c.description ? `<p class="mt-8" style="font-size:0.9rem">${c.description}</p>` : ''}
+            ${c.registration_deadline ? `<p class="text-muted mt-4">Anmeldeschluss: ${fmt(c.registration_deadline)}</p>` : ''}
+          </div>
+          <div style="flex-shrink:0;margin-left:16px">
+            ${isReg
+              ? `<span class="tag tag-green">✓ Angemeldet</span>`
+              : past
+              ? `<span class="tag tag-red">Vergangen</span>`
+              : `<button class="btn btn-secondary btn-sm" onclick="openRegisterModal('${c.id}','${c.name.replace(/'/g, "\\'")}')">Anmelden</button>`
+            }
+          </div>
+        </div>
+      </div>
+    `
+  }).join('')
+}
+
+async function loadMyRegistrations() {
+  const { data } = await sb.from('competition_registrations')
+    .select('*, competitions(name, date, location)')
+    .eq('athlete_id', currentUser.id)
+    .order('registered_at', { ascending: false })
+
+  const tbody = document.getElementById('my-registrations-list')
+  const empty = document.getElementById('registrations-empty')
+  if (!data || data.length === 0) {
+    tbody.innerHTML = ''
+    empty.classList.remove('hidden')
+    return
+  }
+  empty.classList.add('hidden')
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td>${r.competitions?.name || '–'}</td>
+      <td>${fmt(r.competitions?.date)}</td>
+      <td>${r.competitions?.location || '–'}</td>
+      <td>${r.discipline || '–'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="cancelRegistration('${r.id}')">Abmelden</button></td>
+    </tr>
+  `).join('')
+}
+
+function openRegisterModal(compId, compName) {
+  registeringCompetitionId = compId
+  document.getElementById('reg-comp-name').textContent = compName
+  document.getElementById('r-discipline').value = ''
+  document.getElementById('r-notes').value = ''
+  document.getElementById('r-error').classList.add('hidden')
+  openModal('register')
+}
+
+async function saveRegistration() {
+  const errEl = document.getElementById('r-error')
+  errEl.classList.add('hidden')
+  const { error } = await sb.from('competition_registrations').insert({
+    competition_id: registeringCompetitionId,
+    athlete_id: currentUser.id,
+    discipline: document.getElementById('r-discipline').value,
+    notes: document.getElementById('r-notes').value
+  })
+  if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return }
+  closeModal()
+  loadCompetitionsAthlete()
+}
+
+async function cancelRegistration(id) {
+  if (!confirm('Anmeldung wirklich löschen?')) return
+  await sb.from('competition_registrations').delete().eq('id', id)
+  loadMyRegistrations()
+}
+
+// ── STATISTIKEN (Athlet) ──────────────────
+async function loadStatsAthlete() {
+  const { data } = await sb.from('trainings').select('*').eq('athlete_id', currentUser.id).order('date', { ascending: true })
+  if (!data) return
+
+  // Weekly minutes
+  const weeklyMap = {}
+  data.forEach(t => {
+    const d = new Date(t.date)
+    const week = `KW${getWeek(d)} ${d.getFullYear()}`
+    weeklyMap[week] = (weeklyMap[week] || 0) + t.duration_minutes
+  })
+  const weeks = Object.keys(weeklyMap).slice(-8)
+  const weeklyData = weeks.map(w => weeklyMap[w])
+
+  if (chartWeekly) chartWeekly.destroy()
+  chartWeekly = new Chart(document.getElementById('chart-weekly'), {
+    type: 'bar',
+    data: {
+      labels: weeks,
+      datasets: [{ label: 'Minuten', data: weeklyData, backgroundColor: '#1a56db88', borderColor: '#1a56db', borderWidth: 2, borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  })
+
+  // Types pie
+  const typeMap = {}
+  data.forEach(t => { typeMap[t.type] = (typeMap[t.type] || 0) + 1 })
+  if (chartTypes) chartTypes.destroy()
+  chartTypes = new Chart(document.getElementById('chart-types'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(typeMap),
+      datasets: [{ data: Object.values(typeMap), backgroundColor: ['#1a56db','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  })
+}
+
+// ── WETTKÄMPFE VERWALTEN (Coach) ──────────
+async function loadManageCompetitions() {
+  const { data } = await sb.from('competitions').select('*, competition_registrations(count)').order('date', { ascending: false })
+  const tbody = document.getElementById('manage-competitions-list')
+  const empty = document.getElementById('manage-competitions-empty')
+  if (!data || data.length === 0) {
+    tbody.innerHTML = ''
+    empty.classList.remove('hidden')
+    return
+  }
+  empty.classList.add('hidden')
+  tbody.innerHTML = data.map(c => `
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td>${fmt(c.date)}</td>
+      <td>${c.location}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="viewRegistrations('${c.id}','${c.name.replace(/'/g, "\\'")}')">
+        ${c.competition_registrations?.length || 0} Anmeldungen
+      </button></td>
+      <td style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm" onclick="editCompetition(${JSON.stringify(c).replace(/"/g, '&quot;')})">Bearbeiten</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCompetition('${c.id}')">Löschen</button>
+      </td>
+    </tr>
+  `).join('')
+}
+
+async function saveCompetition() {
+  const errEl = document.getElementById('c-error')
+  errEl.classList.add('hidden')
+  const name       = document.getElementById('c-name').value.trim()
+  const date       = document.getElementById('c-date').value
+  const deadline   = document.getElementById('c-deadline').value
+  const location   = document.getElementById('c-location').value.trim()
+  const categories = document.getElementById('c-categories').value.split(',').map(s => s.trim()).filter(Boolean)
+  const description = document.getElementById('c-description').value.trim()
+
+  if (!name || !date || !location) {
+    errEl.textContent = 'Name, Datum und Ort sind Pflichtfelder.'
+    errEl.classList.remove('hidden')
+    return
+  }
+
+  const payload = { name, date, location, categories, description, registration_deadline: deadline || null, created_by: currentUser.id }
+
+  let error
+  if (editingCompetitionId) {
+    ;({ error } = await sb.from('competitions').update(payload).eq('id', editingCompetitionId))
+  } else {
+    ;({ error } = await sb.from('competitions').insert(payload))
+  }
+  if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return }
+  closeModal()
+  loadManageCompetitions()
+}
+
+function editCompetition(c) {
+  editingCompetitionId = c.id
+  document.getElementById('comp-modal-title').textContent = 'Wettkampf bearbeiten'
+  document.getElementById('c-name').value = c.name
+  document.getElementById('c-date').value = c.date
+  document.getElementById('c-deadline').value = c.registration_deadline || ''
+  document.getElementById('c-location').value = c.location
+  document.getElementById('c-categories').value = (c.categories || []).join(', ')
+  document.getElementById('c-description').value = c.description || ''
+  openModal('competition')
+}
+
+async function deleteCompetition(id) {
+  if (!confirm('Wettkampf und alle Anmeldungen löschen?')) return
+  await sb.from('competitions').delete().eq('id', id)
+  loadManageCompetitions()
+}
+
+async function viewRegistrations(compId, compName) {
+  const { data } = await sb.from('competition_registrations')
+    .select('*, profiles(name, category)')
+    .eq('competition_id', compId)
+
+  document.getElementById('view-reg-title').textContent = `Anmeldungen: ${compName}`
+  const el = document.getElementById('view-reg-list')
+  if (!data || data.length === 0) {
+    el.innerHTML = '<p class="text-muted">Noch keine Anmeldungen.</p>'
+  } else {
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Kategorie</th><th>Disziplin</th><th>Notizen</th></tr></thead><tbody>
+      ${data.map(r => `<tr>
+        <td>${r.profiles?.name || '–'}</td>
+        <td>${r.profiles?.category || '–'}</td>
+        <td>${r.discipline || '–'}</td>
+        <td class="text-muted">${r.notes || '–'}</td>
+      </tr>`).join('')}
+    </tbody></table></div>`
+  }
+  openModal('view-registrations')
+}
+
+// ── ATHLETEN (Coach) ──────────────────────
+async function loadAthletes() {
+  const { data } = await sb.from('profiles').select('*').eq('role', 'athlete').order('name')
+  const tbody = document.getElementById('athletes-list')
+  const empty = document.getElementById('athletes-empty')
+  if (!data || data.length === 0) {
+    tbody.innerHTML = ''
+    empty.classList.remove('hidden')
+    return
+  }
+  empty.classList.add('hidden')
+
+  // Trainingszahlen laden
+  const ids = data.map(a => a.id)
+  const { data: trainings } = await sb.from('trainings').select('athlete_id').in('athlete_id', ids)
+  const countMap = {}
+  trainings?.forEach(t => { countMap[t.athlete_id] = (countMap[t.athlete_id] || 0) + 1 })
+
+  tbody.innerHTML = data.map(a => `
+    <tr>
+      <td><strong>${a.name}</strong></td>
+      <td>${a.category ? `<span class="tag tag-blue">${a.category}</span>` : '–'}</td>
+      <td>${countMap[a.id] || 0}</td>
+      <td class="text-muted">${a.id}</td>
+    </tr>
+  `).join('')
+}
+
+// ── STATISTIKEN (Coach) ───────────────────
+async function loadStatsCoach() {
+  const { data: trainings } = await sb.from('trainings')
+    .select('*, profiles(category)')
+    .order('date', { ascending: true })
+
+  if (!trainings) return
+
+  // Per Kategorie
+  const catMap = {}
+  trainings.forEach(t => {
+    const cat = t.profiles?.category || 'Unbekannt'
+    catMap[cat] = (catMap[cat] || 0) + 1
+  })
+
+  if (chartCoachCat) chartCoachCat.destroy()
+  chartCoachCat = new Chart(document.getElementById('chart-coach-categories'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(catMap),
+      datasets: [{ label: 'Trainings', data: Object.values(catMap), backgroundColor: '#10b98188', borderColor: '#10b981', borderWidth: 2, borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  })
+
+  // Weekly volume
+  const weeklyMap = {}
+  trainings.forEach(t => {
+    const d = new Date(t.date)
+    const week = `KW${getWeek(d)}`
+    weeklyMap[week] = (weeklyMap[week] || 0) + t.duration_minutes
+  })
+  const weeks = Object.keys(weeklyMap).slice(-8)
+
+  if (chartCoachVol) chartCoachVol.destroy()
+  chartCoachVol = new Chart(document.getElementById('chart-coach-volume'), {
+    type: 'line',
+    data: {
+      labels: weeks,
+      datasets: [{ label: 'Minuten', data: weeks.map(w => weeklyMap[w]), fill: true, backgroundColor: '#1a56db22', borderColor: '#1a56db', borderWidth: 2, tension: 0.4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  })
+}
+
+// ── MODAL ─────────────────────────────────
+function openModal(name) {
+  editingCompetitionId = name === 'competition' && !editingCompetitionId ? null : editingCompetitionId
+  if (name === 'competition' && !editingCompetitionId) {
+    document.getElementById('comp-modal-title').textContent = 'Wettkampf erstellen'
+    ;['c-name','c-date','c-deadline','c-location','c-categories','c-description'].forEach(id => {
+      document.getElementById(id).value = ''
+    })
+  }
+  document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'))
+  document.getElementById(`modal-${name}`).classList.remove('hidden')
+  document.getElementById('modal-overlay').classList.remove('hidden')
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return
+  document.getElementById('modal-overlay').classList.add('hidden')
+  document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'))
+  editingCompetitionId = null
+  registeringCompetitionId = null
+}
+
+// ── HELPERS ───────────────────────────────
+function fmt(dateStr) {
+  if (!dateStr) return '–'
+  return new Date(dateStr).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+function getWeek(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7))
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
+  return Math.ceil((((date - yearStart) / 86400000) + 1) / 7)
+}
+
+function intensityTag(v) {
+  if (!v) return '–'
+  const cls = v === 'Leicht' ? 'tag-green' : v === 'Mittel' ? 'tag-orange' : 'tag-red'
+  return `<span class="tag ${cls}">${v}</span>`
+}
+
+// ── INIT ──────────────────────────────────
+;(async () => {
+  const { data: { session } } = await sb.auth.getSession()
+  if (session) {
+    const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).single()
+    if (profile) initApp(session.user, profile)
+  }
+
+  // Heutiges Datum als Standard im Training-Modal
+  document.getElementById('t-date').value = new Date().toISOString().split('T')[0]
+})()
+</script>
+</body>
+</html>
